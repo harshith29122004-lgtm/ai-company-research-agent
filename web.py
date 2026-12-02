@@ -11,7 +11,7 @@ from agent.researcher import CompanyResearchAgent, evidence_only_report
 from agent.reference import ReferenceSearchProvider, ResilientLLMProvider, WIKI, HEADERS
 import requests
 
-api.agent = CompanyResearchAgent(search=ReferenceSearchProvider(), llm=ResilientLLMProvider())
+
 requests_this_hour = deque()
 lock = Lock()
 
@@ -64,3 +64,29 @@ def reference_report(company: str):
         "risks_and_unknowns":["Reference lookup is not comprehensive. Confirm entity match and claims at original sources."],
         "sources":sources
     }
+
+class RetrievedEvidence:
+    def __init__(self, sources):
+        self.sources = sources
+    def search(self, query):
+        return self.sources if "company overview products services" in query else []
+
+
+class PublicResearchAgent:
+    def run(self, company, website=""):
+        reference = reference_report(company)
+        if not reference.get("sources"):
+            return reference
+        llm = ResilientLLMProvider()
+        if not llm.api_key:
+            return reference
+        # A short, already-retrieved evidence set avoids repeated external lookups.
+        llm.request_timeout = (2, 6)
+        try:
+            result = CompanyResearchAgent(search=RetrievedEvidence(reference["sources"]), llm=llm).run(company, website)
+        except (requests.RequestException, ValueError, TypeError, KeyError):
+            return reference
+        return result if result.get("mode") == "ai_research" else reference
+
+
+api.agent = PublicResearchAgent()
