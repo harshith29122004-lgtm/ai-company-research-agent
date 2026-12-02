@@ -42,15 +42,15 @@ def normalize_evidence(rows: list[dict[str, str]]) -> list[dict[str, str]]:
 def evidence_only_report(company: str, evidence: list[dict[str, str]]) -> dict[str, Any]:
     summary = (
         f"Collected {len(evidence)} public search result(s) for {company}. "
-        "Configure OPENROUTER_API_KEY to generate an AI-written analysis."
+        "AI analysis was unavailable or timed out; review the retrieved sources directly."
         if evidence else
-        f"No live evidence was collected for {company}. Add SERPER_API_KEY to enable web research."
+        f"No live evidence was collected for {company}. The reference or search provider may be unavailable."
     )
     return {
         "company": company,
         "mode": "evidence_only" if evidence else "demo",
         "executive_summary": summary,
-        "products_and_services": ["Not assessed: AI analysis is not configured."],
+        "products_and_services": ["Not assessed: AI analysis was unavailable."],
         "target_customers": ["Not assessed from available evidence."],
         "competitors": ["Not verified; run live research with provider keys."],
         "strengths": ["No strengths asserted without analysis."],

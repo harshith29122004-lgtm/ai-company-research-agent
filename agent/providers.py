@@ -21,7 +21,7 @@ class SearchProvider:
             "https://google.serper.dev/search",
             headers={"X-API-KEY": self.api_key, "Content-Type": "application/json"},
             json={"q": query, "num": self.limit},
-            timeout=20,
+            timeout=getattr(self, "request_timeout", 20),
         )
         response.raise_for_status()
         payload: dict[str, Any] = response.json()
@@ -61,7 +61,7 @@ class LLMProvider:
                     {"role": "user", "content": prompt},
                 ],
             },
-            timeout=60,
+            timeout=getattr(self, "request_timeout", 60),
         )
         response.raise_for_status()
         data = response.json()

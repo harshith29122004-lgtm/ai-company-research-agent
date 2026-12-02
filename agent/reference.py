@@ -9,9 +9,16 @@ WIKI = "https://en.wikipedia.org/w/api.php"
 HEADERS = {"User-Agent": "HarshithPortfolioResearch/1.0 (https://github.com/harshith29122004-lgtm/ai-company-research-agent)"}
 
 class ReferenceSearchProvider(SearchProvider):
+    request_timeout = (3, 5)
+
     def search(self, query: str) -> list[dict[str, str]]:
         if self.api_key:
-            return super().search(query)
+            try:
+                rows = super().search(query)
+                if rows:
+                    return rows
+            except (requests.RequestException, ValueError, KeyError, TypeError):
+                pass
         if "company overview products services" not in query:
             return []
         match = re.search(r'"([^"]+)"', query)
@@ -19,14 +26,14 @@ class ReferenceSearchProvider(SearchProvider):
             return []
         name = match.group(1)
         try:
-            response = requests.get(WIKI, params={"action":"query","list":"search","srsearch":name+" company","srlimit":3,"format":"json"}, headers=HEADERS, timeout=10)
+            response = requests.get(WIKI, params={"action":"query","list":"search","srsearch":name+" company","srlimit":3,"format":"json"}, headers=HEADERS, timeout=(3, 5))
             response.raise_for_status()
             candidates = response.json().get("query",{}).get("search",[])
             if not candidates:
                 return []
             # Prefer an exact article title, otherwise use the top search match.
             article = next((p for p in candidates if p["title"].casefold()==name.casefold()), candidates[0])
-            response = requests.get(WIKI, params={"action":"query","pageids":article["pageid"],"prop":"extracts|info","explaintext":1,"exsectionformat":"wiki","inprop":"url","format":"json","formatversion":2}, headers=HEADERS, timeout=12)
+            response = requests.get(WIKI, params={"action":"query","pageids":article["pageid"],"prop":"extracts|info","explaintext":1,"exsectionformat":"wiki","inprop":"url","format":"json","formatversion":2}, headers=HEADERS, timeout=(3, 6))
             response.raise_for_status()
             page = response.json()["query"]["pages"][0]
             url = page.get("fullurl","")
@@ -46,6 +53,8 @@ class ReferenceSearchProvider(SearchProvider):
             return []
 
 class ResilientLLMProvider(LLMProvider):
+    request_timeout = (3, 9)
+
     def complete(self, prompt: str) -> str | None:
         try:
             return super().complete(prompt)
