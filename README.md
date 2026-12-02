@@ -1,5 +1,12 @@
 # AI Company Research Agent
 
+> **[▶ Open Atlas demo](https://harshith-company-research-agent.onrender.com/)** · [Engineering case studies](https://harshith29122004-lgtm.github.io/portfolio/#work) · [Automated checks](https://github.com/harshith29122004-lgtm/ai-company-research-agent/actions)
+>
+> Research a company, inspect public reference passages, request optional AI analysis and export Markdown. Reference-first mode; optional AI depends on provider availability.
+
+[![Actual browser capture of Atlas](https://raw.githubusercontent.com/harshith29122004-lgtm/portfolio/main/assets/screenshots/atlas.webp)](https://harshith-company-research-agent.onrender.com/)
+
+
 A practical AI agent that turns a company name and website into a structured research brief. It gathers public web results, extracts evidence, identifies competitors and market signals, and can use an OpenAI-compatible LLM (including OpenRouter) to write a concise report.
 
 ## Features
