@@ -3,12 +3,13 @@ from pathlib import Path
 from collections import deque
 from threading import Lock
 from time import monotonic
-from fastapi import Request
+from fastapi import Request, Query, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 import api
 from api import app
-from agent.researcher import CompanyResearchAgent
-from agent.reference import ReferenceSearchProvider, ResilientLLMProvider
+from agent.researcher import CompanyResearchAgent, evidence_only_report
+from agent.reference import ReferenceSearchProvider, ResilientLLMProvider, WIKI, HEADERS
+import requests
 
 api.agent = CompanyResearchAgent(search=ReferenceSearchProvider(), llm=ResilientLLMProvider())
 requests_this_hour = deque()
@@ -29,3 +30,37 @@ async def demo_budget(request: Request, call_next):
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def demo_page():
     return (Path(__file__).parent / "demo.html").read_text(encoding="utf-8")
+
+
+@app.get("/reference")
+def reference(company: str = Query(..., min_length=1, max_length=120)):
+    """Single-request reference lookup; no AI provider or credential required."""
+    return reference_report(company)
+
+
+def reference_report(company: str):
+    company = company.strip()
+    if not company:
+        raise HTTPException(status_code=400, detail="Company name is required.")
+    try:
+        response = requests.get(WIKI, params={
+            "action":"query", "generator":"search", "gsrsearch":company+" company",
+            "gsrlimit":3, "prop":"extracts|info", "exintro":1,
+            "explaintext":1, "exsentences":4, "inprop":"url",
+            "format":"json", "formatversion":2
+        }, headers=HEADERS, timeout=(3, 6))
+        response.raise_for_status()
+        pages = sorted(response.json().get("query",{}).get("pages",[]),
+                       key=lambda p: (p.get("title","").casefold()!=company.casefold(),p.get("index",999)))
+        sources=[{"title":p["title"],"snippet":p["extract"][:1800],"url":p["fullurl"]}
+                 for p in pages if p.get("title") and p.get("extract") and p.get("fullurl")]
+    except (requests.RequestException, ValueError, TypeError, KeyError):
+        sources=[]
+    if not sources:
+        return evidence_only_report(company, [])
+    return {
+        "company":company, "mode":"reference_research",
+        "executive_summary":"Public reference excerpt (verify entity match): "+sources[0]["snippet"],
+        "risks_and_unknowns":["Reference lookup is not comprehensive. Confirm entity match and claims at original sources."],
+        "sources":sources
+    }
